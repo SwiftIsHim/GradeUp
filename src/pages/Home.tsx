@@ -30,7 +30,6 @@ const stats = [
   { value: "1000+", label: "Practice Questions" },
   { value: "4.8★", label: "App Rating" },
 ];
-
 export default function Home({ navigate }: HomeProps) {
   return (
     <div>
@@ -49,20 +48,20 @@ export default function Home({ navigate }: HomeProps) {
           tests, flashcards, practice questions, study guides, and real-time
           progress tracking — all in one app.
         </p>
-        {/* <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <a
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          {/* <a
             href="#"
             className="px-6 py-3 rounded-xl bg-stone-900 text-white font-medium hover:bg-stone-700 transition-colors"
           >
             Get Started for Free
-          </a>
+          </a> */}
           <button
             onClick={() => navigate("about")}
             className="px-6 py-3 rounded-xl border border-stone-200 text-stone-700 font-medium hover:border-stone-400 transition-colors"
           >
             Learn More →
           </button>
-        </div> */}
+        </div>
       </section>
 
       {/* Stats */}
