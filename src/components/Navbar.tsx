@@ -10,6 +10,7 @@ const links: { label: string; page: Page }[] = [
   { label: "Home", page: "home" },
   { label: "About", page: "about" },
   { label: "Privacy", page: "privacy" },
+  { label: "Delete Account", page: "delete-account" },
 ];
 
 export default function Navbar({ currentPage, navigate }: NavbarProps) {
