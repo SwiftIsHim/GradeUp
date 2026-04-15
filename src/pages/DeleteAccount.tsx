@@ -2,11 +2,14 @@ import { useState } from "react";
 
 export default function DeleteAccount() {
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
   const [agreedToDelete, setAgreedToDelete] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showOTP, setShowOTP] = useState(false);
+  const [otp, setOtp] = useState("");
+
+  const [verificationToken, setVerificationToken] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -16,27 +19,133 @@ export default function DeleteAccount() {
       return;
     }
 
+    if (!email.trim()) {
+      alert("Please enter your email address.");
+      return;
+    }
+
+    if (!reason.trim()) {
+      alert("Please provide a reason for deletion.");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // Replace with your actual API endpoint
-      const response = await fetch("/api/delete-account", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, reason }),
-      });
+      // Call anonymousDeactivation mutation
+      const graphqlQuery = `
+        mutation AnonymousDeactivation($input: DeactivateAccountInput!) {
+          anonymousDeactivation(input: $input) {
+            verificationToken
+            message
+            requiresVerification
+          }
+        }
+      `;
 
-      if (response.ok) {
+      const response = await fetch(
+        "https://edtech-api-ahh0.onrender.com/graphql",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query: graphqlQuery,
+            variables: {
+              input: {
+                email,
+                reason,
+              },
+            },
+          }),
+        },
+      );
+
+      const data = await response.json();
+      console.log("Response data:", data);
+
+      if (data.errors) {
+        console.error("Full API error:", JSON.stringify(data.errors, null, 2));
+        const errorMsg = data.errors[0]?.message || "Failed to send OTP";
+        console.error("Error details:", errorMsg);
+        alert(`Error: ${errorMsg}`);
+      } else if (data.data?.anonymousDeactivation) {
+        setVerificationToken(data.data.anonymousDeactivation.verificationToken);
+        setShowOTP(true);
+        alert("OTP sent to your email. Please check and enter it below.");
+      } else {
+        console.error("Unexpected response structure:", data);
+        alert("Unexpected response from server. Please try again.");
+      }
+    } catch (error) {
+      console.error("Fetch error:", error);
+      alert(
+        `Error: ${error instanceof Error ? error.message : "An error occurred. Please try again."}`,
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOTPVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!otp.trim()) {
+      alert("Please enter the OTP.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      // Call verifyAccountDeactivation mutation
+      const graphqlQuery = `
+        mutation VerifyAccountDeactivation($input: VerifyOtpInput!) {
+          verifyAccountDeactivation(input: $input) {
+            status
+          }
+        }
+      `;
+
+      const response = await fetch(
+        "https://edtech-api-ahh0.onrender.com/graphql",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query: graphqlQuery,
+            variables: {
+              input: {
+                verificationToken,
+                otp,
+              },
+            },
+          }),
+        },
+      );
+
+      const data = await response.json();
+      console.log("OTP Verify Response:", data);
+
+      if (data.errors) {
+        console.error("API errors:", data.errors);
+        alert(`Error: ${data.errors[0]?.message || "Invalid OTP"}`);
+      } else if (data.data?.verifyAccountDeactivation?.status) {
         setSubmitted(true);
         setEmail("");
-        setPassword("");
         setReason("");
         setAgreedToDelete(false);
+        setShowOTP(false);
+        setOtp("");
+        setVerificationToken("");
       } else {
-        alert("Failed to delete account. Please try again.");
+        console.error("Unexpected response structure:", data);
+        alert("Unexpected response from server. Please try again.");
       }
-    } catch {
-      alert("An error occurred. Please try again.");
+    } catch (error) {
+      console.error("Fetch error:", error);
+      alert(
+        `Error: ${error instanceof Error ? error.message : "An error occurred. Please try again."}`,
+      );
     } finally {
       setLoading(false);
     }
@@ -58,6 +167,74 @@ export default function DeleteAccount() {
             account will be permanently deleted within 30 days.
           </p>
         </div>
+      ) : showOTP ? (
+        <>
+          <div className="mb-10">
+            <h1 className="text-4xl font-bold text-stone-900 mb-4">
+              Verify Your Identity
+            </h1>
+            <p className="text-stone-600">
+              We've sent a one-time password (OTP) to <strong>{email}</strong>.
+              Please enter it below to confirm the deletion of your account.
+            </p>
+          </div>
+
+          <form onSubmit={handleOTPVerify} className="space-y-6 max-w-md">
+            <div>
+              <label className="block text-sm font-medium text-stone-900 mb-2">
+                Enter OTP
+              </label>
+              <input
+                type="text"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                placeholder="000000"
+                maxLength={6}
+                className="w-full px-4 py-3 text-center text-2xl tracking-widest border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+              <p className="text-xs text-stone-500 mt-2">
+                Check your email for the 6-digit code
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={loading || !otp.trim()}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-stone-300 text-white font-semibold py-3 rounded-lg transition-colors"
+              >
+                {loading ? "Verifying..." : "Verify & Delete Account"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOTP(false);
+                  setOtp("");
+                }}
+                disabled={loading}
+                className="px-6 py-3 border border-stone-300 text-stone-900 font-semibold rounded-lg hover:bg-stone-50 transition-colors disabled:bg-stone-50"
+              >
+                Back
+              </button>
+            </div>
+          </form>
+
+          <div className="mt-10 p-4 bg-blue-50 border border-blue-200 rounded-lg text-sm text-stone-700">
+            <p className="mb-2">
+              <strong>Didn't receive the OTP?</strong>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setShowOTP(false);
+                setOtp("");
+              }}
+              className="text-blue-600 hover:underline font-semibold"
+            >
+              Go back and try again
+            </button>
+          </div>
+        </>
       ) : (
         <>
           <div className="mb-10">
@@ -81,21 +258,6 @@ export default function DeleteAccount() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="your@email.com"
-                required
-                className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
-              />
-            </div>
-
-            {/* Password */}
-            <div>
-              <label className="block text-sm font-medium text-stone-900 mb-2">
-                Password
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
                 required
                 className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
               />
